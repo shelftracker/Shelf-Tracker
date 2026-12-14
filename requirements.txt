@@ -2,3 +2,4 @@ playwright
 beautifulsoup4
 streamlit
 pandas
+streamlit-cookies-controller
