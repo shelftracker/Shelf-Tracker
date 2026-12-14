@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 import streamlit as st
 from streamlit_cookies_controller import CookieController
 
@@ -19,22 +20,41 @@ expected_token = hmac.new(
 if "unlocked" not in st.session_state:
     st.session_state.unlocked = False
 
+# Check for the saved cookie
 saved_token = cookies.get(cookie_name)
+
+# Give the browser a split second to hand over cookies if needed
+if saved_token is None and not st.session_state.unlocked:
+    time.sleep(0.5)
+    saved_token = cookies.get(cookie_name)
+
 if saved_token and hmac.compare_digest(str(saved_token), expected_token):
     st.session_state.unlocked = True
 
 if not st.session_state.unlocked:
     st.title("📦 Shelf Tracker")
-    pwd = st.text_input("Enter password", type="password")
-    if pwd:
-        if hmac.compare_digest(pwd, st.secrets["APP_PASSWORD"]):
-            cookies.set(cookie_name, expected_token, max_age=60 * 60 * 24 * 30)
+    
+    # Using a form gives you a clickable button AND supports pressing Enter
+    with st.form("login_form"):
+        pwd = st.text_input("Enter password", type="password")
+        submitted = st.form_submit_button("Unlock")
+        
+    if submitted:
+        if pwd and hmac.compare_digest(pwd, st.secrets["APP_PASSWORD"]):
+            # Save cookie for 365 days (1 year)
+            cookies.set(cookie_name, expected_token, max_age=60 * 60 * 24 * 365)
             st.session_state.unlocked = True
+            st.success("Device remembered! Loading Shelf Tracker...")
+            # Pause so the browser finishes saving the cookie before reloading
+            time.sleep(1)
             st.rerun()
         else:
             st.error("Wrong password")
     st.stop()
 
+# ==========================================
+# SHELF TRACKER DASHBOARD
+# ==========================================
 st.title("📦 Shelf Tracker")
 st.write("Items removed from the online catalog since yesterday.")
 
