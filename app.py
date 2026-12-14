@@ -1,8 +1,24 @@
-import streamlit as st
+import hmac
 import json
 import os
+import streamlit as st
 
 st.set_page_config(page_title="Shelf Tracker", page_icon="📦")
+
+if "unlocked" not in st.session_state:
+    st.session_state.unlocked = False
+
+if not st.session_state.unlocked:
+    st.title("📦 Shelf Tracker")
+    pwd = st.text_input("Enter password", type="password")
+    if pwd:
+        if hmac.compare_digest(pwd, st.secrets["APP_PASSWORD"]):
+            st.session_state.unlocked = True
+            st.rerun()
+        else:
+            st.error("Wrong password")
+    st.stop()
+
 st.title("📦 Shelf Tracker")
 st.write("Items removed from the online catalog since yesterday.")
 
