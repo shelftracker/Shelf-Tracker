@@ -1,96 +1,171 @@
+import hashlib
+import hmac
 import json
 import os
-from datetime import datetime
-from playwright.sync_api import sync_playwright
-from bs4 import BeautifulSoup
+import time
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+import streamlit as st
+from streamlit_cookies_controller import CookieController
 
-URLS = [
-    "https://bmstores.co.uk",
-    "https://bmstores.co.uk"
-]
-BASELINE_FILE = "products.json"
-VANISHED_FILE = "vanished.json"
+st.set_page_config(page_title="Shelf Tracker", page_icon="📦")
 
-def scrape_bm():
-    current_products = {}
-    with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
-        context = browser.new_context(
-            user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
-        )
-        page = context.new_page()
+cookies = CookieController()
+cookie_name = "shelf_tracker_auth"
+secret_key = st.secrets["COOKIE_SECRET"].encode("utf-8")
+expected_token = hmac.new(
+    secret_key,
+    st.secrets["APP_PASSWORD"].encode("utf-8"),
+    hashlib.sha256,
+).hexdigest()
 
-        for url in URLS:
+if "unlocked" not in st.session_state:
+    st.session_state.unlocked = False
+
+saved_token = cookies.get(cookie_name)
+
+if saved_token is None and not st.session_state.unlocked:
+    time.sleep(0.5)
+    saved_token = cookies.get(cookie_name)
+
+if saved_token and hmac.compare_digest(str(saved_token), expected_token):
+    st.session_state.unlocked = True
+
+if not st.session_state.unlocked:
+    st.title("📦 Shelf Tracker")
+
+    with st.form("login_form"):
+        pwd = st.text_input("Enter password", type="password")
+        submitted = st.form_submit_button("Submit")
+
+    if submitted:
+        if pwd and hmac.compare_digest(pwd, st.secrets["APP_PASSWORD"]):
+            cookies.set(cookie_name, expected_token, max_age=60 * 60 * 24 * 365)
+            st.session_state.unlocked = True
+            st.success("Device remembered! Loading Shelf Tracker...")
+            time.sleep(1)
+            st.rerun()
+        else:
+            st.error("Wrong password")
+    st.stop()
+
+# ==========================================
+# SHELF TRACKER DASHBOARD
+# ==========================================
+header_col1, header_col2 = st.columns([4, 1])
+with header_col1:
+    st.title("📦 Shelf Tracker")
+with header_col2:
+    st.write("")
+    if st.button("Log Out"):
+        cookies.remove(cookie_name)
+        st.session_state.unlocked = False
+        st.info("Logging out...")
+        time.sleep(1)
+        st.rerun()
+
+# Show how many total store items are currently tracked in the baseline
+if os.path.exists("products.json"):
+    with open("products.json", "r") as f:
+        base_info = json.load(f)
+        total_tracked = len(base_info.get("products", {}))
+        st.caption(f"✅ Active B&M Catalog Baseline: **{total_tracked:,}** products tracked")
+
+st.write("Day-by-day record of B&M catalog removals.")
+
+if os.path.exists("vanished.json"):
+    with open("vanished.json", "r") as f:
+        vanished = json.load(f)
+else:
+    vanished = []
+
+if not vanished:
+    st.info("No vanished items detected yet! Check back after the next automated scan.")
+else:
+    today_uk = datetime.now(ZoneInfo("Europe/London")).date()
+    parsed_dates = []
+    for item in vanished:
+        d_str = item.get("vanished_date", "")
+        try:
+            parsed_dates.append(date.fromisoformat(d_str))
+        except ValueError:
+            pass
+
+    min_date = min(parsed_dates) if parsed_dates else today_uk
+    max_date = max(max(parsed_dates), today_uk) if parsed_dates else today_uk
+
+    date_range = st.date_input(
+        "Filter by Date Range (From → To):",
+        value=(min_date, max_date),
+        min_value=min_date,
+        max_value=max_date,
+    )
+
+    if isinstance(date_range, tuple) and len(date_range) == 2:
+        start_date, end_date = date_range
+    elif isinstance(date_range, tuple) and len(date_range) == 1:
+        start_date = end_date = date_range[0]
+    else:
+        start_date = end_date = date_range
+
+    filtered_items = []
+    for item in vanished:
+        d_str = item.get("vanished_date", "")
+        try:
+            item_date = date.fromisoformat(d_str)
+            if start_date <= item_date <= end_date:
+                filtered_items.append(item)
+        except ValueError:
+            filtered_items.append(item)
+
+    if not filtered_items:
+        st.warning("No vanished items found between those dates.")
+    else:
+        st.caption(f"Showing **{len(filtered_items)}** vanished item(s)")
+
+        grouped = {}
+        for item in filtered_items:
+            d_key = item.get("vanished_date", "Unknown Date")
+            grouped.setdefault(d_key, []).append(item)
+
+        for d_key in sorted(grouped.keys(), reverse=True):
             try:
-                page.goto(url, timeout=60000)
-                page.wait_for_timeout(6000)
-                soup = BeautifulSoup(page.content(), "html.parser")
+                pretty_date = date.fromisoformat(d_key).strftime("%A, %d %b %Y")
+            except ValueError:
+                pretty_date = d_key
 
-                for link_el in soup.select("a[href*='/products/']"):
-                    href = link_el.get("href", "")
-                    if href.count("/") < 2 or "deals" in href.split("/")[-1]:
-                        continue
-                    title = link_el.get_text(" ", strip=True)
-                    img_el = link_el.select_one("img") or (link_el.find_parent().select_one("img") if link_el.find_parent() else None)
-                    if not title and img_el:
-                        title = img_el.get("alt", "").strip()
-                    if title and len(title) > 3:
-                        parent = link_el.find_parent(["li", "div", "article"])
-                        price_el = parent.select_one("[class*='price'], .price") if parent else None
-                        price = price_el.get_text(strip=True) if price_el else "Check Store"
-                        img = (img_el.get("src") or img_el.get("data-src") or "") if img_el else ""
-                        if img.startswith("//"):
-                            img = "https:" + img
-                        current_products[href] = {
-                            "title": title[:100],
-                            "price": price,
-                            "image": img
-                        }
-            except Exception as e:
-                print(f"Error scraping {url}: {e}")
+            st.markdown(f"### 📅 {pretty_date}")
 
-        browser.close()
-    return current_products
+            for item in grouped[d_key]:
+                col1, col2 = st.columns([1, 3])
+                with col1:
+                    if item.get("image"):
+                        st.image(item["image"], width=110)
+                    st.caption("B&M Code:")
+                    st.code(item.get("code", "N/A"), language=None)
+                with col2:
+                    st.subheader(item["title"])
+                    st.write(f"**Yesterday's Price:** {item['price']}")
+                st.divider()
 
-def main():
-    today_str = datetime.now().strftime("%Y-%m-%d")
-
-    baseline_data = {"date": "", "products": {}}
-    if os.path.exists(BASELINE_FILE):
-        with open(BASELINE_FILE, "r") as f:
-            loaded = json.load(f)
-            if "products" in loaded:
-                baseline_data = loaded
-            else:
-                baseline_data = {"date": "yesterday", "products": loaded}
-
-    vanished_history = []
-    if os.path.exists(VANISHED_FILE):
-        with open(VANISHED_FILE, "r") as f:
-            vanished_history = json.load(f)
-
-    new_products = scrape_bm()
-    print(f"Found {len(new_products)} products")
-
-    if len(new_products) > 0:
-        old_products = baseline_data.get("products", {})
-        already_logged_today = {
-            (item["title"], item.get("vanished_date")) for item in vanished_history
-        }
-
-        for prod_id, info in old_products.items():
-            if prod_id not in new_products:
-                if (info["title"], today_str) not in already_logged_today:
-                    entry = info.copy()
-                    entry["vanished_date"] = today_str
-                    vanished_history.insert(0, entry)
-
-        if baseline_data.get("date") != today_str:
-            with open(BASELINE_FILE, "w") as f:
-                json.dump({"date": today_str, "products": new_products}, f, indent=2)
-
-        with open(VANISHED_FILE, "w") as f:
-            json.dump(vanished_history[:100], f, indent=2)
-
-if __name__ == "__main__":
-    main()
+# ==========================================
+# TEMPORARY TEST SECTION: LIVE ITEMS <= 20p
+# ==========================================
+if os.path.exists("test_deals.json"):
+    with open("test_deals.json", "r") as f:
+        test_deals = json.load(f)
+    if test_deals:
+        st.markdown("---")
+        st.markdown("### 🧪 Live Test: B&M Deals 20p or Under")
+        st.caption("Showing live items ≤ 20p found during the test scan so you can verify the scraper & code extraction:")
+        for item in test_deals:
+            col1, col2 = st.columns([1, 3])
+            with col1:
+                if item.get("image"):
+                    st.image(item["image"], width=110)
+                st.caption("B&M Code:")
+                st.code(item.get("code", "N/A"), language=None)
+            with col2:
+                st.subheader(item["title"])
+                st.write(f"**Price:** {item['price']}")
+            st.divider()
