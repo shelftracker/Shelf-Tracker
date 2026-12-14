@@ -49,6 +49,20 @@ if not st.session_state.unlocked:
             st.error("Wrong password")
     st.stop()
 
+def render_product_image(img_url):
+    if not img_url or not isinstance(img_url, str):
+        return
+    clean_url = img_url.strip()
+    if clean_url.startswith("//"):
+        clean_url = "https:" + clean_url
+    elif clean_url.startswith("/"):
+        clean_url = "https://bmstores.co.uk" + clean_url
+    if clean_url.startswith("http"):
+        try:
+            st.image(clean_url, width=110)
+        except Exception:
+            pass
+
 # ==========================================
 # SHELF TRACKER DASHBOARD
 # ==========================================
@@ -138,8 +152,7 @@ else:
             for item in grouped[d_key]:
                 col1, col2 = st.columns([1, 3])
                 with col1:
-                    if item.get("image"):
-                        st.image(item["image"], width=110)
+                    render_product_image(item.get("image"))
                     st.caption("B&M Code:")
                     st.code(item.get("code", "N/A"), language=None)
                 with col2:
@@ -156,12 +169,11 @@ if os.path.exists("test_deals.json"):
     if test_deals:
         st.markdown("---")
         st.markdown("### 🧪 Live Test: B&M Deals 20p or Under")
-        st.caption("Showing live items ≤ 20p found during the test scan so you can verify the scraper & code extraction:")
+        st.caption(f"Found **{len(test_deals)}** live item(s) ≤ 20p during the test scan:")
         for item in test_deals:
             col1, col2 = st.columns([1, 3])
             with col1:
-                if item.get("image"):
-                    st.image(item["image"], width=110)
+                render_product_image(item.get("image"))
                 st.caption("B&M Code:")
                 st.code(item.get("code", "N/A"), language=None)
             with col2:
