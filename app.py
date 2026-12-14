@@ -37,7 +37,7 @@ if not st.session_state.unlocked:
     # Using a form gives you a clickable button AND supports pressing Enter
     with st.form("login_form"):
         pwd = st.text_input("Enter password", type="password")
-        submitted = st.form_submit_button("Unlock")
+        submitted = st.form_submit_button("Submit")
         
     if submitted:
         if pwd and hmac.compare_digest(pwd, st.secrets["APP_PASSWORD"]):
@@ -55,7 +55,18 @@ if not st.session_state.unlocked:
 # ==========================================
 # SHELF TRACKER DASHBOARD
 # ==========================================
-st.title("📦 Shelf Tracker")
+header_col1, header_col2 = st.columns([4, 1])
+with header_col1:
+    st.title("📦 Shelf Tracker")
+with header_col2:
+    st.write("")  # Adds slight top spacing to align with the title
+    if st.button("Log Out"):
+        cookies.remove(cookie_name)
+        st.session_state.unlocked = False
+        st.info("Logging out...")
+        time.sleep(1)
+        st.rerun()
+
 st.write("Items removed from the online catalog since yesterday.")
 
 if os.path.exists("vanished.json"):
