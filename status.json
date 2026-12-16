@@ -1,11 +1,11 @@
 {
- "scan_at": "2026-12-16T10:06+00:00",
+ "scan_at": "2026-12-16T13:14+00:00",
  "scan_date": "2026-12-16",
- "run": 4,
- "run_slot": "10:17",
- "total_tracked": 11661,
+ "run": 5,
+ "run_slot": "13:17",
+ "total_tracked": 11656,
  "photos_prices_collected": 190,
- "vanished_this_run": 2,
- "vanished_today": 2,
+ "vanished_this_run": 5,
+ "vanished_today": 7,
  "low_price_count": 2
 }
