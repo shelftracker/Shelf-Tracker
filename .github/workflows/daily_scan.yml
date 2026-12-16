@@ -1,29 +1,80 @@
 name: Daily Scan
+
 on:
   schedule:
-    - cron: '0 3 * * *'
-    - cron: '0 6 * * *'
-    - cron: '0 10 * * *'
+    # Each UK scan time appears twice (UK winter and UK summer).
+    # The first step below skips whichever one is wrong for the season.
+    - cron: '17 22 * * *'
+    - cron: '17 23 * * *'
+    - cron: '17 0 * * *'
+    - cron: '17 7 * * *'
+    - cron: '17 8 * * *'
+    - cron: '17 9 * * *'
+    - cron: '17 10 * * *'
+    - cron: '17 12 * * *'
+    - cron: '17 13 * * *'
+    - cron: '17 15 * * *'
+    - cron: '17 16 * * *'
+    - cron: '17 18 * * *'
+    - cron: '17 19 * * *'
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: shelf-scan
+  cancel-in-progress: false
 
 jobs:
   scan:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - name: Is it a UK scan time?
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now=$(TZ=Europe/London date +%H:%M)
+          mins=$((10#${now%:*} * 60 + 10#${now#*:}))
+          go=no
+          for slot in 23:17 00:17 08:17 10:17 13:17 16:17 19:17; do
+            s=$((10#${slot%:*} * 60 + 10#${slot#*:}))
+            d=$((mins - s))
+            if [ $d -lt 0 ]; then d=$((0 - d)); fi
+            if [ $d -gt 720 ]; then d=$((1440 - d)); fi
+            if [ $d -le 29 ]; then go=yes; fi
+          done
+          echo "UK time is $now - scan this time: $go"
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v4
+        if: steps.gate.outputs.go == 'yes'
+
       - uses: actions/setup-python@v5
+        if: steps.gate.outputs.go == 'yes'
         with:
           python-version: '3.11'
+
       - name: Install dependencies
+        if: steps.gate.outputs.go == 'yes'
         run: |
           pip install -r requirements.txt
           playwright install chromium
+
       - name: Run scraper
+        if: steps.gate.outputs.go == 'yes'
         run: python scraper.py
+
       - name: Save updated results
+        if: steps.gate.outputs.go == 'yes'
         run: |
           git config --local user.email "action@github.com"
           git config --local user.name "GitHub Action"
-          git add .
+          git add -A
           git commit -m "Update catalog" || exit 0
+          git pull --rebase origin ${{ github.ref_name }}
           git push
