@@ -27,7 +27,7 @@ try:
 except ImportError:          # photos are then saved as they come, without shrinking
     Image = None
 
-from shared import GROUP_PRIORITY, classify, format_pence
+from shared import GROUP_PRIORITY, classify, format_pence, guess_image
 
 # ===========================================================================
 # SETTINGS - safe to change
