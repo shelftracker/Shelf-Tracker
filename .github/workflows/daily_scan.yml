@@ -29,7 +29,7 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Is it a UK scan time?
         id: gate
@@ -63,6 +63,7 @@ jobs:
         if: steps.gate.outputs.go == 'yes'
         run: |
           pip install -r requirements.txt
+          pip install requests Pillow
           playwright install chromium
 
       - name: Run scraper
