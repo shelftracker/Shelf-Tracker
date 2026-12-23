@@ -1,8 +1,8 @@
 {
- "scan_at": "2026-12-23T16:05+00:00",
+ "scan_at": "2026-12-23T19:06+00:00",
  "scan_date": "2026-12-23",
- "run": 6,
- "run_slot": "16:17",
+ "run": 7,
+ "run_slot": "19:17",
  "total_tracked": 12099,
  "photos_prices_collected": 12099,
  "photos_saved": 12268,
@@ -12,9 +12,9 @@
  "price_drops_today": 0,
  "low_price_count": 96,
  "collection": {
-  "queued": 7,
-  "pages": 7,
-  "photos": 7,
+  "queued": 0,
+  "pages": 0,
+  "photos": 0,
   "blocked": false
  }
 }
