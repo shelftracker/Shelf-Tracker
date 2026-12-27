@@ -1,8 +1,8 @@
 {
- "scan_at": "2026-12-26T23:43+00:00",
- "scan_date": "2026-12-26",
- "run": 1,
- "run_slot": "23:17",
+ "scan_at": "2026-12-27T08:00+00:00",
+ "scan_date": "2026-12-27",
+ "run": 3,
+ "run_slot": "08:17",
  "total_tracked": 10367,
  "photos_prices_collected": 10367,
  "photos_saved": 12268,
