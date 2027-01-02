@@ -1,5 +1,5 @@
 {
- "scan_at": "2027-01-02T15:51+00:00",
+ "scan_at": "2027-01-02T16:44+00:00",
  "scan_date": "2027-01-02",
  "run": 6,
  "run_slot": "16:17",
@@ -9,7 +9,7 @@
  "photos_deleted_this_run": 0,
  "vanished_this_run": 0,
  "vanished_today": 0,
- "price_drops_today": 322,
+ "price_drops_today": 340,
  "low_price_count": 86,
  "collection": {
   "queued": 400,
