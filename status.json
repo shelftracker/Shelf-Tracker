@@ -1,19 +1,19 @@
 {
- "scan_at": "2027-01-02T07:59+00:00",
+ "scan_at": "2027-01-02T09:53+00:00",
  "scan_date": "2027-01-02",
- "run": 3,
- "run_slot": "08:17",
+ "run": 4,
+ "run_slot": "10:17",
  "total_tracked": 10369,
  "photos_prices_collected": 10369,
  "photos_saved": 10515,
- "photos_deleted_this_run": 1731,
+ "photos_deleted_this_run": 0,
  "vanished_this_run": 0,
  "vanished_today": 0,
- "price_drops_today": 32,
- "low_price_count": 80,
+ "price_drops_today": 123,
+ "low_price_count": 86,
  "collection": {
-  "queued": 400,
-  "pages": 400,
+  "queued": 2000,
+  "pages": 2000,
   "photos": 0,
   "blocked": false
  }
